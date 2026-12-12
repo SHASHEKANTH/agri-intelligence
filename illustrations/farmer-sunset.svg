@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Farmer carrying a plough at sunset">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#sky)"/>
+  <circle cx="33" cy="40" r="14" fill="#fef3c7" opacity="0.9"/>
+  <path d="M0 48 Q16 43 34 45.5 T64 44 V64 H0 Z" fill="#1c1917"/>
+  <g fill="none" stroke="#1c1917" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 27.5 L49 19.5" stroke-width="2.2"/>
+    <path d="M12.5 27.2 L9.5 21.5 M7.8 22.6 L11.4 20.8" stroke-width="1.8"/>
+    <path d="M45 20.3 L47.5 27.8" stroke-width="2"/>
+    <path d="M33.2 25.2 Q35.5 24.4 36 22" stroke-width="2"/>
+    <path d="M18 46 l-1 -2.8 M19.6 45.8 l0.3 -3 M47 44.6 l-0.9 -2.6 M48.6 44.5 l0.5 -2.8" stroke-width="0.9"/>
+  </g>
+  <g fill="#1c1917">
+    <path d="M47.5 27.8 L51.5 25.5 L48.2 30.8 Z"/>
+    <path d="M28.4 17.6 Q31 14.6 33.6 17.4 Q31.2 16.6 28.4 17.6 Z"/>
+    <circle cx="31" cy="19.4" r="2.6"/>
+    <path d="M29.2 22.6 Q31.2 21.8 33.2 22.6 L33.6 33 L28.6 33 Z"/>
+    <path d="M28.4 32.5 L33.8 32.5 L35.6 39 L36.8 45.6 L34.9 45.8 L32.4 39.4 L30.6 39.4 L28 45.9 L26.1 45.6 L27.9 39 Z"/>
+  </g>
+</svg>
