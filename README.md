@@ -165,6 +165,7 @@ data (`frontend/src/test/fixtures/`).
 * **Backend → Render:** Blueprint from `render.yaml`; set `CORS_ORIGINS` and `DATABASE_URL` in the dashboard.
 * **Frontend → Vercel:** root directory `frontend`; set `VITE_API_BASE_URL=https://<service>.onrender.com/api/v1`.
 * **Frontend → Netlify:** `netlify.toml` runs `npm run build:netlify` (folder `frontend`, publish `dist`). The site calls `/api/v1` on its own address and `frontend/public/_redirects` forwards it to `https://agri-intelligence-api-c00q.onrender.com`, so no CORS or API URL setup is needed. A dragged-and-dropped `dist` from `npm run build:netlify` works the same way.
+* **Prices on the online server:** api.data.gov.in refuses connections from Render (servers outside India), so the server's own sync fails there. On a PC in India run `start-windows.bat` (it syncs), then `update-online-prices.bat`: it saves the official records to `backend/seed/market_snapshot.json.gz` (synthetic rows excluded), pushes to `main`, and Render loads the file into its empty database at start-up. Records keep their original source and dates, so freshness labels stay truthful.
 
 ---
 

@@ -37,7 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from sqlalchemy.orm import sessionmaker
 
         from app.db.session import get_engine
-        from app.services.market import crop_master, sync
+        from app.services.market import crop_master, snapshot, sync
 
         factory = sessionmaker(bind=get_engine(settings), expire_on_commit=False)
         try:
@@ -46,6 +46,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 crop_master.rematch_unmatched(db)
         except Exception:  # the database may be unreachable; /health reports it
             logging.getLogger(__name__).exception("Crop master seeding failed")
+        try:
+            # Servers that cannot reach data.gov.in start from the snapshot made on a PC that can.
+            if settings.app_env != "test":
+                with factory() as db:
+                    snapshot.load_if_empty(db)
+        except Exception:
+            logging.getLogger(__name__).exception("Loading the price snapshot failed")
         sync.start_scheduler(settings, factory)
         yield
         sync.stop_scheduler()
