@@ -937,6 +937,11 @@
       "loading": "Loading history…",
       "wait": "This can take several minutes for a big crop and state. Keep this page open.",
       "none": "data.gov.in returned no records for this crop and state. The crop may be traded under another name there, or not reported in this state."
+    },
+    "snapshot": {
+      "title": "Prices on this website are uploaded from a PC in India",
+      "text": "data.gov.in does not accept requests from this online server (it is outside India), so it cannot download prices by itself. These are the official Agmarknet prices that a PC in India downloaded and uploaded on {{when}}.",
+      "update": "To update: on that PC run start-windows.bat, wait a minute, then run update-online-prices.bat."
     }
   },
   "marketStatus": {

@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "seed" / "market_snapshot.json.gz"
 VERSION = 2
+# Set when this server started from a snapshot: {"exported_at": ..., "loaded_at": ...}.
+STATE: dict[str, str] | None = None
 BATCH = 2000
 _MODELS = {
     "market_records": MarketRecord,
@@ -124,5 +126,10 @@ def load_if_empty(db: Session, path: Path = DEFAULT_PATH) -> dict[str, int] | No
                 flush(name)
         for name in _MODELS:
             flush(name)
+    global STATE
+    STATE = {
+        "exported_at": header.get("exported_at") or "",
+        "loaded_at": datetime.now().astimezone().isoformat(),
+    }
     logger.info("Loaded price snapshot: %s", counts)
     return counts

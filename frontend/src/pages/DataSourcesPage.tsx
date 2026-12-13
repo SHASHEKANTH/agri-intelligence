@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { AlertTriangle, CheckCircle2, FlaskConical, History, KeyRound, ListChecks, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FlaskConical, History, Info, KeyRound, ListChecks, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorView } from '@/components/common/ApiErrorView'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -17,7 +17,7 @@ import { api, describeError, type ApiErrorInfo } from '@/lib/api'
 import { formatDate, formatDateTime, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Language } from '@/i18n'
-import type { SourceStatus, SyncRun } from '@/types/market'
+import type { SourcesResult, SourceStatus, SyncRun } from '@/types/market'
 
 const RUN_STYLES: Record<SyncRun['status'], string> = {
   success: 'bg-emerald-100 text-emerald-900',
@@ -32,7 +32,10 @@ function RunBadge({ status }: { status: SyncRun['status'] }) {
   return <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', RUN_STYLES[status])}>{t(`sources.run.${status}`)}</span>
 }
 
-function SourceCard({ s, onSynced }: { s: SourceStatus; onSynced: () => void }) {
+/** Prices came from a PC in India and this server cannot reach data.gov.in itself. */
+const viaSnapshot = (d: SourcesResult) => Boolean(d.snapshot) && Boolean(d.source_unreachable)
+
+function SourceCard({ s, onSynced, fromSnapshot }: { s: SourceStatus; onSynced: () => void; fromSnapshot: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Language
   const [busy, setBusy] = useState(false)
@@ -94,18 +97,18 @@ function SourceCard({ s, onSynced }: { s: SourceStatus; onSynced: () => void }) 
           {t('sources.runningNow', { count: formatNumber(s.last_run?.fetched ?? 0) })}
         </p>
       )}
-      {s.stale_warning && (
+      {s.stale_warning && !(fromSnapshot && s.access === 'api_key') && (
         <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {t('sources.staleWarning', { date: s.latest_reported_date ? formatDate(s.latest_reported_date, lang) : '—' })}
         </p>
       )}
-      {s.last_run?.status === 'failed' && s.last_run.error && (
+      {s.last_run?.status === 'failed' && s.last_run.error && !(fromSnapshot && s.access === 'api_key') && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
           {t('sources.lastError')}: {s.last_run.error}
         </p>
       )}
-      {s.access === 'api_key' && (
+      {s.access === 'api_key' && !fromSnapshot && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => sync(false)} disabled={busy || running || !s.configured}>
             <RefreshCw className={cn(busy && 'animate-spin')} /> {busy ? t('sources.syncing') : t('sources.syncNow')}
@@ -343,9 +346,19 @@ export function DataSourcesPage() {
                 {d.scheduler.running ? t('sources.schedulerOn', { minutes: d.scheduler.interval_minutes }) : t('sources.schedulerOff')}
               </span>
             </div>
+            {viaSnapshot(d) && (
+              <div role="status" className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+                <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
+                <div className="flex flex-col gap-1">
+                  <p className="font-semibold">{t('sources.snapshot.title')}</p>
+                  <p>{t('sources.snapshot.text', { when: d.snapshot?.exported_at ? formatDateTime(d.snapshot.exported_at, lang) : '—' })}</p>
+                  <p>{t('sources.snapshot.update')}</p>
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 lg:grid-cols-2">
               {d.sources.map((s) => (
-                <SourceCard key={s.id} s={s} onSynced={bumpData} />
+                <SourceCard key={s.id} s={s} onSynced={bumpData} fromSnapshot={viaSnapshot(d)} />
               ))}
             </div>
             {!d.sources.some((s) => s.access === 'api_key' && s.configured) && (
@@ -361,7 +374,7 @@ export function DataSourcesPage() {
                 <p className="text-muted-foreground mt-2 text-xs">{t('sources.key.note')}</p>
               </Section>
             )}
-            {d.sources.some((s) => s.id === 'ogd_variety' && s.configured) && (
+            {d.sources.some((s) => s.id === 'ogd_variety' && s.configured) && !viaSnapshot(d) && (
               <Section icon={<History className="size-5" />} title={t('sources.history.title')} subtitle={t('sources.history.subtitle')}>
                 <HistoryLoader onDone={bumpData} />
               </Section>

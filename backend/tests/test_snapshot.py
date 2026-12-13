@@ -56,3 +56,21 @@ def test_missing_snapshot_is_ignored(settings, tmp_path):
     with _session(settings) as db:
         assert snapshot.load_if_empty(db, tmp_path / "none.json.gz") is None
         assert db.scalar(select(func.count()).select_from(MarketRecord)) == 0
+
+
+def test_sources_report_snapshot_and_unreachable_source(client, settings, monkeypatch):
+    from app.db.models import SyncRun
+
+    monkeypatch.setattr(snapshot, "STATE", {"exported_at": "2026-12-13T05:23:00+05:30", "loaded_at": "x"})
+    with _session(settings) as db:
+        db.add(
+            SyncRun(
+                source="ogd_current",
+                trigger="scheduled",
+                status="failed",
+                error="Network error contacting data.gov.in: ConnectError",
+            )
+        )
+        db.commit()
+    j = client.get(f"{API}/sources").json()
+    assert j["snapshot"]["exported_at"].startswith("2026-12-13") and j["source_unreachable"] is True

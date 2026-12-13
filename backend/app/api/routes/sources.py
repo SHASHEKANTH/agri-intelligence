@@ -11,7 +11,7 @@ from app.core.ratelimit import client_id, sync_limiter
 from app.db.session import DbSession
 from app.repositories import records as rec_repo
 from app.repositories import sync_runs
-from app.services.market import crop_master, freshness, regions, sync
+from app.services.market import crop_master, freshness, regions, snapshot, sync
 
 router = APIRouter(tags=["Data sources"])
 
@@ -123,7 +123,16 @@ def sources_status(db: DbSession, settings: SettingsDep):
         "records_total": rec_repo.count(db),
         "data_kinds": rec_repo.data_kinds(db),
         "today_ist": freshness.today_ist().isoformat(),
+        # Prices on this server came from a snapshot made on another PC, and this server cannot
+        # reach data.gov.in itself: the page explains that instead of offering refresh buttons.
+        "snapshot": snapshot.STATE,
+        "source_unreachable": _unreachable(db),
     }
+
+
+def _unreachable(db) -> bool:
+    last = sync_runs.last(db, sync.SOURCE_OGD_CURRENT)
+    return bool(last and last.status == "failed" and (last.error or "").startswith("Network error"))
 
 
 @router.get("/sources/runs", summary="Synchronisation log")

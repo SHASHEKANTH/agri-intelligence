@@ -318,6 +318,10 @@ export interface SourcesResult {
   records_total: number
   data_kinds: DataKind[]
   today_ist: string
+  /** Set when this server's prices came from a snapshot made on a PC in India. */
+  snapshot?: { exported_at: string; loaded_at: string } | null
+  /** The server's own last data.gov.in request failed with a network error. */
+  source_unreachable?: boolean
 }
 
 export interface ImportResult extends SyncRun {

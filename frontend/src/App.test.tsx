@@ -170,6 +170,19 @@ describe('government helplines', () => {
   })
 })
 
+describe('Data Management on a server that gets prices from a PC in India', () => {
+  it('explains the uploaded prices instead of offering refresh buttons that cannot work', async () => {
+    const run = { id: 1, source: 'ogd_current', trigger: 'scheduled', status: 'failed', started_at: '2026-12-13T01:00:00Z', finished_at: '2026-12-13T01:00:10Z', requests_made: 0, fetched: 0, inserted: 0, updated: 0, duplicates: 0, rejected: 0, source_updated_at: null, error: 'Network error contacting data.gov.in: ConnectError', params: {} }
+    const src = { id: 'ogd_current', name: 'Agmarknet', publisher: 'DMI', url: 'https://www.data.gov.in', fields: [], provides_arrivals: false, access: 'api_key', configured: true, last_run: run, last_success: null, latest_reported_date: '2026-12-12', freshness: { status: 'recent', reported_date: '2026-12-12', age_days: 1, retrieved_at: null }, stale_warning: true }
+    vi.mocked(api.sources).mockResolvedValue({ sources: [src], scheduler: { running: true, interval_minutes: 360, min_age_minutes: 30 }, records_total: 173657, data_kinds: ['observed'], today_ist: '2026-12-13', snapshot: { exported_at: '2026-12-13T05:23:00+05:30', loaded_at: 'x' }, source_unreachable: true } as never)
+    vi.mocked(api.syncRuns).mockResolvedValue({ runs: [] } as never)
+    renderAt('/data-sources')
+    expect(await screen.findByText(en.sources.snapshot.title)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: new RegExp(en.sources.syncNow) })).not.toBeInTheDocument()
+    expect(screen.queryByText(/ConnectError/)).not.toBeInTheDocument()
+  })
+})
+
 describe('language switcher', () => {
   it('offers all seven languages, switches instantly and persists the choice', async () => {
     renderAt('/')
