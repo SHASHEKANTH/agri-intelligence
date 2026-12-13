@@ -1,13 +1,15 @@
-import { Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LoadingState } from '@/components/common/StateViews'
-import { VoiceAssistant } from '@/components/assistant/VoiceAssistant'
 import { MobileBottomNav } from './MobileBottomNav'
 import { Sidebar } from './Sidebar'
 import { useSidebar } from './SidebarContext'
 import { cn } from '@/lib/utils'
 import { Topbar } from './Topbar'
+
+// The voice library is large: load it in its own file so pages appear without waiting for it.
+const VoiceAssistant = lazy(() => import('@/components/assistant/VoiceAssistant').then((m) => ({ default: m.VoiceAssistant })))
 
 /**
  * Application frame: a maize-field photo fixed behind everything; the frosted white glass
@@ -37,7 +39,9 @@ export function AppShell() {
         </main>
       </div>
       <MobileBottomNav />
-      <VoiceAssistant />
+      <Suspense fallback={null}>
+        <VoiceAssistant />
+      </Suspense>
     </div>
   )
 }

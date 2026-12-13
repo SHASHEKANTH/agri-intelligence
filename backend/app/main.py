@@ -10,8 +10,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.router import api_router
+from app.core.cache import ResponseCacheMiddleware
 from app.core.config import API_PREFIX, APP_NAME, APP_VERSION, Settings, get_settings
 from app.core.errors import CatchAllMiddleware, SafeJSONResponse, register_exception_handlers
 from app.core.logging import configure_logging
@@ -31,6 +33,32 @@ demonstration data is always labelled as such.
 
 Units: prices in **₹ per quintal**, quantities in **quintals**.
 """
+
+
+# Asked once after start-up so the first visitor gets the dashboard, alerts and crop list at once.
+WARM_UP_PATHS = ("/crops", "/regions", "/market-data/overview", "/market-data/signals")
+
+
+def warm_up(settings: Settings) -> None:
+    import os
+    import time
+
+    import httpx
+
+    base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}{API_PREFIX}"
+    log = logging.getLogger(__name__)
+    for _attempt in range(30):  # the server may still be opening its port
+        try:
+            with httpx.Client(timeout=300, trust_env=False) as c:
+                for path in WARM_UP_PATHS:
+                    c.get(base + path)
+            log.info("Warm-up done")
+            return
+        except httpx.TransportError:
+            time.sleep(2)
+        except Exception:
+            log.debug("Warm-up failed", exc_info=True)
+            return
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -61,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         snapshot.load_if_empty(db)
                 except Exception:
                     logging.getLogger(__name__).exception("Loading the price snapshot failed")
+                if settings.response_cache:
+                    warm_up(settings)
 
             threading.Thread(target=load_snapshot, name="price-snapshot", daemon=True).start()
         sync.start_scheduler(settings, factory)
@@ -79,6 +109,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # and error responses still carry the CORS headers.
     app.add_middleware(CatchAllMiddleware)
     app.add_middleware(TrimMemoryMiddleware)
+    # Read-only market answers are kept until the data changes (see app/core/cache.py).
+    if settings.response_cache:
+        from sqlalchemy.orm import sessionmaker
+
+        from app.db.session import get_engine
+
+        app.add_middleware(
+            ResponseCacheMiddleware,
+            session_factory=sessionmaker(bind=get_engine(settings), expire_on_commit=False),
+        )
+    # Alert and price lists are large JSON; compressed they are about a tenth of the size.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
