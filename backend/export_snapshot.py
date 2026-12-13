@@ -24,7 +24,8 @@ if __name__ == "__main__":
         got = geo.fill_district_centres(db, settings, progress=show)
         print(
             f"  districts with mandis: {got['districts']}, already known: {got['already_known']}, "
-            f"found now: {got['found']}, not in directory: {got['not_found']}, could not fetch: {got['failed']}"
+            f"found now: {got['found']}, found by spelling: {got.get('matched_spelling', 0)}, "
+            f"not in directory: {got['not_found']}, could not fetch: {got['failed']}"
         )
         if got["failed"]:
             print(

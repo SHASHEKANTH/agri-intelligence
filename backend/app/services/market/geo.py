@@ -15,6 +15,7 @@ import math
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from difflib import SequenceMatcher, get_close_matches
 from statistics import median
 from typing import Any
 
@@ -175,7 +176,115 @@ def fill_district_centres(
             out["failed"] += 1
         if progress:
             progress(i, len(todo), state, district, c)
+    if time.monotonic() >= _offline_until:
+        out["matched_spelling"] = _match_spellings(db, settings, pairs, client=client, progress=progress)
+        out["not_found"] -= out["matched_spelling"]
     return out
+
+
+# The price data and the Pincode Directory often spell a district differently
+# (Kannyiakumari / Kanniyakumari, Thiruvannamalai / Tiruvannamalai). Renamed districts such as
+# Belgaum / Belagavi are not matched: only spellings, never different names.
+_SPELLING = (
+    ("th", "t"),
+    ("dh", "d"),
+    ("bh", "b"),
+    ("kh", "k"),
+    ("gh", "g"),
+    ("ph", "p"),
+    ("sh", "s"),
+    ("ee", "i"),
+)
+_SPELLING += (("oo", "u"), ("w", "v"), ("y", "i"))
+_FUZZY = 0.92
+_NOT_FOUND_ANY_SPELLING = -1  # DistrictCentre.offices: also not found by the spelling match
+
+
+def _plain(name: str) -> str:
+    n = "".join(ch for ch in name.lower() if ch.isalpha())
+    for a, b in _SPELLING:
+        n = n.replace(a, b)
+    out = []
+    for ch in n:  # doubled letters: "kanniyakumari" -> "kaniakumari"
+        if not out or out[-1] != ch:
+            out.append(ch)
+    return "".join(out)
+
+
+def _same_district(name: str, candidates: dict[str, str]) -> str | None:
+    """The directory's spelling of `name`, only when the match is clear (one close candidate)."""
+    p = _plain(name)
+    if p in candidates:
+        return candidates[p]
+    # Strict: similar real districts exist (Tirupathur / Tiruppur score 0.875), so only near-identical spellings.
+    close = get_close_matches(p, list(candidates), n=2, cutoff=_FUZZY)
+    if len(close) == 1 or (len(close) == 2 and SequenceMatcher(None, p, close[1]).ratio() < _FUZZY):
+        return candidates[close[0]] if close else None
+    return None
+
+
+def _state_offices(c: OgdClient, settings: Settings, state: str) -> dict[str, list[dict[str, Any]]]:
+    """All post offices of one state from the directory, grouped by the directory's district name."""
+    for st in dict.fromkeys((state.upper(), state.title(), state)):
+        by_district: dict[str, list[dict[str, Any]]] = {}
+        offset = 0
+        while True:
+            page = c.fetch_page(
+                settings.ogd_pincode_resource_id, offset=offset, limit=1000, filters={"statename": st}
+            )
+            for r in page.records:
+                f = flat(r)
+                by_district.setdefault(str(f.get("district") or "").strip(), []).append(f)
+            offset += len(page.records)
+            if len(page.records) < 1000 or (page.total is not None and offset >= page.total):
+                break
+        if by_district:
+            return by_district
+    return {}
+
+
+def _match_spellings(
+    db: Session,
+    settings: Settings,
+    pairs: list[tuple[str, str]],
+    *,
+    client: OgdClient | None,
+    progress: Callable[..., None] | None,
+) -> int:
+    """Second pass for districts the directory did not know by name: compare with its own spellings."""
+    global _offline_until
+    rows = [db.get(DistrictCentre, _key(st, d)) for st, d in pairs]
+    open_rows = [r for r in rows if r is not None and r.lat is None and r.offices != _NOT_FOUND_ANY_SPELLING]
+    if not open_rows:
+        return 0
+    states = sorted({r.state for r in open_rows})
+    own = client is None
+    c = client or OgdClient(settings)
+    matched = 0
+    try:
+        for i, state in enumerate(states, 1):
+            offices = _state_offices(c, settings, state)
+            names = {_plain(n): n for n in offices if n}
+            for r in (x for x in open_rows if x.state == state):
+                hit = _same_district(r.district, names)
+                found = centre_of(offices[hit]) if hit else None
+                if found:
+                    r.lat, r.lon, r.offices = found
+                    matched += 1
+                else:
+                    r.offices = _NOT_FOUND_ANY_SPELLING
+                r.fetched_at = datetime.now(UTC)
+            db.commit()
+            if progress:
+                progress(i, len(states), state, "(spelling check)", None)
+    except SourceError as exc:
+        logger.warning("district spelling check stopped: %s", exc)
+        _offline_until = time.monotonic() + _BACKOFF_SECONDS
+        db.commit()
+    finally:
+        if own:
+            c.close()
+    return matched
 
 
 def mandi_point(db: Session, settings: Settings, m: Mandi, client: OgdClient | None = None):

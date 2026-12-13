@@ -223,10 +223,55 @@ def test_fill_district_centres_for_the_snapshot(db, settings):
     out = geo.fill_district_centres(
         db, s, client=c, progress=lambda i, n, st, d, got: seen.append((d, bool(got)))
     )
-    assert out == {"districts": 3, "already_known": 1, "found": 1, "not_found": 1, "failed": 0}
-    assert sorted(seen) == [("Dharwad", True), ("Nowhere", False)]
+    assert out == {
+        "districts": 3,
+        "already_known": 1,
+        "found": 1,
+        "not_found": 1,
+        "failed": 0,
+        "matched_spelling": 0,
+    }
+    assert ("Dharwad", True) in seen and ("Nowhere", False) in seen
     assert db.get(DistrictCentre, "karnataka|dharwad").lat is not None
     # Second run: nothing left to fetch.
     n = len(calls)
     assert geo.fill_district_centres(db, s, client=c)["already_known"] == 3
     assert len(calls) == n
+
+
+def test_spelling_check_matches_only_clear_spellings(db, settings):
+    """Kannyiakumari (price data) is Kanniyakumari in the directory; a different district is never matched."""
+    s = settings.model_copy(update={"data_gov_in_api_key": SecretStr("k"), "ogd_request_interval_seconds": 0})
+    db.add_all(
+        [
+            Mandi(
+                key="tn|kannyiakumari|vadaseri",
+                state_code="TN",
+                state="Tamil Nadu",
+                district="Kannyiakumari",
+                name="v",
+            ),
+            Mandi(
+                key="tn|tirupathur|x", state_code="TN", state="Tamil Nadu", district="Tirupathur", name="x"
+            ),
+        ]
+    )
+    db.commit()
+    state_offices = [{**o, "district": "Kanniyakumari"} for o in _offices(8.18, 77.41)]
+    tiruppur = [{**o, "district": "Tiruppur"} for o in _offices(11.1, 77.34)]
+
+    def handler(request: httpx.Request):
+        p = request.url.params
+        if p.get("filters[district]"):  # look-up by exact name: the directory does not know these spellings
+            return httpx.Response(200, json={"total": 0, "count": 0, "records": []})
+        recs = state_offices + tiruppur if p.get("filters[statename]") == "TAMIL NADU" else []
+        return httpx.Response(200, json={"total": len(recs), "count": len(recs), "records": recs})
+
+    c = OgdClient(s, transport=httpx.MockTransport(handler))
+    out = geo.fill_district_centres(db, s, client=c)
+    assert out["matched_spelling"] == 1 and out["not_found"] == 1
+    assert abs(db.get(DistrictCentre, "tamil nadu|kannyiakumari").lat - 8.2) < 0.05
+    # Tirupathur is a different district from Tiruppur: left for the farmer to enter.
+    assert db.get(DistrictCentre, "tamil nadu|tirupathur").lat is None
+    # Already checked: the next run does not download the state again.
+    assert geo.fill_district_centres(db, s, client=c).get("matched_spelling") == 0
