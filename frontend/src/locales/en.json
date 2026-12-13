@@ -190,7 +190,7 @@
   },
   "myCrops": {
     "emptyTitle": "No crops chosen yet",
-    "emptyHint": "Tap your crops below. Best Market, Price Prediction, What-if and Reports will open with them.",
+    "emptyHint": "Tap your crops below. Best Market, Price Prediction and Reports will open with them.",
     "chooseTitle": "Choose your crops",
     "chooseSubtitle": "All crops reported in Indian mandis. Up to {{max}}. Saved on this device only.",
     "search": "Find a crop",
@@ -958,7 +958,7 @@
         "1": "Choose your place with the location button at the top (state, district or mandi).",
         "2": "Pick your crop in My Crops, or choose it on any page.",
         "3": "Open Mandi Prices to see today’s reported prices, or Best Market to compare mandis after costs.",
-        "4": "Use Price Prediction, Alerts and What-if to plan when and where to sell."
+        "4": "Use Price Prediction and Alerts to plan when and where to sell."
       }
     },
     "pages": {

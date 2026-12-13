@@ -85,7 +85,8 @@ export function resolvePage(page: unknown): NavKey | null {
   const direct = NAV_ITEMS.find((n) => norm(n.key) === p || norm(n.path) === p || norm(n.path.slice(1)) === p)
   if (direct) return direct.key
   const syn = Object.entries(PAGE_SYNONYMS).find(([k]) => p.includes(k))
-  return syn ? syn[1] : null
+  // Only pages that exist in this build.
+  return syn && NAV_ITEMS.some((n) => n.key === syn[1]) ? syn[1] : null
 }
 
 export function useAssistantTools(lang: string) {
