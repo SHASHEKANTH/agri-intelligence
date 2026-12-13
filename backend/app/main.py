@@ -5,6 +5,7 @@ Docs:         http://localhost:8000/docs
 """
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -46,13 +47,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 crop_master.rematch_unmatched(db)
         except Exception:  # the database may be unreachable; /health reports it
             logging.getLogger(__name__).exception("Crop master seeding failed")
-        try:
+        if settings.app_env != "test":
             # Servers that cannot reach data.gov.in start from the snapshot made on a PC that can.
-            if settings.app_env != "test":
-                with factory() as db:
-                    snapshot.load_if_empty(db)
-        except Exception:
-            logging.getLogger(__name__).exception("Loading the price snapshot failed")
+            # Loaded in the background so the server answers (and the host sees the port) at once.
+            def load_snapshot() -> None:
+                try:
+                    with factory() as db:
+                        snapshot.load_if_empty(db)
+                except Exception:
+                    logging.getLogger(__name__).exception("Loading the price snapshot failed")
+
+            threading.Thread(target=load_snapshot, name="price-snapshot", daemon=True).start()
         sync.start_scheduler(settings, factory)
         yield
         sync.stop_scheduler()

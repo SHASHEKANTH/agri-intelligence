@@ -2,9 +2,10 @@
 data.gov.in (the API refuses connections from many servers outside India).
 
 `export` writes the observed (official) records, the mandi directory, district centres and the
-successful sync log to a gzip JSON file. `load_if_empty` loads that file into an empty database at
-start-up. Rows keep their original source, dates and retrieval time, so freshness labels stay
-truthful. Synthetic test records are never exported.
+successful sync log to a gzip file, one JSON row per line. `load_if_empty` streams that file into an
+empty database in small batches, so a 512 MB server can load hundreds of thousands of rows. Rows keep
+their original source, dates and retrieval time, so freshness labels stay truthful. Synthetic test
+records are never exported.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Date, DateTime, func, select
+from sqlalchemy import Date, DateTime, func, insert, select
 from sqlalchemy.orm import Session
 
 from app.db.models import DistrictCentre, Mandi, MarketRecord, SyncRun
@@ -24,53 +25,56 @@ from app.db.models import DistrictCentre, Mandi, MarketRecord, SyncRun
 logger = logging.getLogger(__name__)
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "seed" / "market_snapshot.json.gz"
-VERSION = 1
-_TABLES = (
-    ("market_records", MarketRecord),
-    ("mandis", Mandi),
-    ("district_centres", DistrictCentre),
-    ("sync_runs", SyncRun),
-)
+VERSION = 2
+BATCH = 2000
+_MODELS = {
+    "market_records": MarketRecord,
+    "mandis": Mandi,
+    "district_centres": DistrictCentre,
+    "sync_runs": SyncRun,
+}
+_QUERIES = {
+    "market_records": select(MarketRecord).where(MarketRecord.data_kind == "observed"),
+    "mandis": select(Mandi),
+    "district_centres": select(DistrictCentre),
+    "sync_runs": select(SyncRun).where(SyncRun.status.in_(("success", "partial"))),
+}
 
 
-def _row(obj: Any, skip_id: bool) -> dict[str, Any]:
-    out = {}
-    for col in obj.__table__.columns:
-        if skip_id and col.name == "id":
-            continue
-        v = getattr(obj, col.key)
-        out[col.key] = v.isoformat() if isinstance(v, (date, datetime)) else v
-    return out
+def _columns(model: Any) -> list[str]:
+    # Auto-increment ids are not carried over; the target database assigns its own.
+    return [c.key for c in model.__table__.columns if not (c.key == "id" and c.autoincrement)]
 
 
-def _parse(model: Any, row: dict[str, Any]) -> dict[str, Any]:
-    out = {}
-    for col in model.__table__.columns:
-        if col.key not in row:
-            continue
-        v = row[col.key]
-        if v is not None and isinstance(col.type, DateTime):
-            v = datetime.fromisoformat(v)
-        elif v is not None and isinstance(col.type, Date):
-            v = date.fromisoformat(v)
-        out[col.key] = v
-    return out
+def _plain(v: Any) -> Any:
+    return v.isoformat() if isinstance(v, (date, datetime)) else v
 
 
 def export(db: Session, path: Path = DEFAULT_PATH) -> dict[str, int]:
-    data: dict[str, Any] = {"version": VERSION, "exported_at": datetime.now().astimezone().isoformat()}
-    data["market_records"] = [
-        _row(r, True) for r in db.scalars(select(MarketRecord).where(MarketRecord.data_kind == "observed"))
-    ]
-    data["mandis"] = [_row(m, False) for m in db.scalars(select(Mandi))]
-    data["district_centres"] = [_row(d, False) for d in db.scalars(select(DistrictCentre))]
-    data["sync_runs"] = [
-        _row(s, True) for s in db.scalars(select(SyncRun).where(SyncRun.status.in_(("success", "partial"))))
-    ]
+    cols = {name: _columns(model) for name, model in _MODELS.items()}
+    counts = dict.fromkeys(_MODELS, 0)
     path.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(path, "wt", encoding="utf-8") as f:
-        json.dump(data, f, separators=(",", ":"))
-    return {name: len(data[name]) for name, _ in _TABLES}
+        header = {"version": VERSION, "exported_at": datetime.now().astimezone().isoformat(), "columns": cols}
+        f.write(json.dumps(header) + "\n")
+        for name, query in _QUERIES.items():
+            for obj in db.scalars(query.execution_options(yield_per=5000)):
+                f.write(json.dumps([name, [_plain(getattr(obj, c)) for c in cols[name]]]) + "\n")
+                counts[name] += 1
+    return counts
+
+
+def _converters(model: Any, names: list[str]) -> list[Any]:
+    out = []
+    for n in names:
+        t = model.__table__.columns[n].type
+        if isinstance(t, DateTime):
+            out.append(lambda v: v if v is None else datetime.fromisoformat(v))
+        elif isinstance(t, Date):
+            out.append(lambda v: v if v is None else date.fromisoformat(v))
+        else:
+            out.append(lambda v: v)
+    return out
 
 
 def load_if_empty(db: Session, path: Path = DEFAULT_PATH) -> dict[str, int] | None:
@@ -83,20 +87,42 @@ def load_if_empty(db: Session, path: Path = DEFAULT_PATH) -> dict[str, int] | No
     if has_rows:
         return None
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        data = json.load(f)
-    if data.get("version") != VERSION:
-        logger.warning("Price snapshot version %s not supported; skipped", data.get("version"))
-        return None
-    counts = {}
-    for name, model in _TABLES:
-        rows = data.get(name) or []
-        if model is not MarketRecord and model is not SyncRun:
-            # Directory tables: only add keys that are not there yet.
-            pk = model.__table__.primary_key.columns.keys()[0]
-            have = set(db.scalars(select(getattr(model, pk))))
-            rows = [r for r in rows if r.get(pk) not in have]
-        db.add_all(model(**_parse(model, r)) for r in rows)
-        counts[name] = len(rows)
-    db.commit()
+        header = json.loads(f.readline() or "{}")
+        if header.get("version") != VERSION:
+            logger.warning("Price snapshot version %s not supported; skipped", header.get("version"))
+            return None
+        cols: dict[str, list[str]] = header["columns"]
+        conv = {n: _converters(_MODELS[n], cols[n]) for n in cols if n in _MODELS}
+        # Directory tables keyed by name: skip keys the database already has (e.g. district centres).
+        existing = {
+            name: set(db.scalars(select(getattr(model, model.__table__.primary_key.columns.keys()[0]))))
+            for name, model in _MODELS.items()
+            if name in ("mandis", "district_centres")
+        }
+        counts = dict.fromkeys(_MODELS, 0)
+        buffers: dict[str, list[dict[str, Any]]] = {n: [] for n in _MODELS}
+
+        def flush(name: str) -> None:
+            if buffers[name]:
+                db.execute(insert(_MODELS[name]), buffers[name])
+                db.commit()
+                counts[name] += len(buffers[name])
+                buffers[name] = []
+
+        for line in f:
+            name, values = json.loads(line)
+            if name not in conv:
+                continue
+            row = {c: fn(v) for c, fn, v in zip(cols[name], conv[name], values, strict=True)}
+            if name in existing:
+                key = row[_MODELS[name].__table__.primary_key.columns.keys()[0]]
+                if key in existing[name]:
+                    continue
+                existing[name].add(key)
+            buffers[name].append(row)
+            if len(buffers[name]) >= BATCH:
+                flush(name)
+        for name in _MODELS:
+            flush(name)
     logger.info("Loaded price snapshot: %s", counts)
     return counts
