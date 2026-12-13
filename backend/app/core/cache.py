@@ -51,6 +51,11 @@ def data_version(db: Session) -> str:
     )
 
 
+def _timing(state: str, check_ms: float) -> list[tuple[bytes, bytes]]:
+    """X-Cache: hit / miss, and how long the data-version check took (for checking speed from outside)."""
+    return [(b"x-cache", state.encode()), (b"server-timing", f"version;dur={check_ms:.0f}".encode())]
+
+
 class ResponseCacheMiddleware:
     def __init__(self, app: Any, session_factory: Callable[[], Session]):
         self.app = app
@@ -87,12 +92,14 @@ class ResponseCacheMiddleware:
         if scope.get("method") != "GET" or not path.startswith(CACHED_PREFIXES):
             await self.app(scope, receive, send)
             return
+        t0 = time.perf_counter()
         try:
             version = await to_thread.run_sync(self._version)
         except Exception:  # database busy or unreachable: answer normally
             logger.debug("cache version check failed", exc_info=True)
             await self.app(scope, receive, send)
             return
+        check_ms = (time.perf_counter() - t0) * 1000
         url = path + "?" + scope.get("query_string", b"").decode("latin-1")
         key = (url, version)
         # One calculation per URL at a time: visitors asking for the same page wait for that answer.
@@ -100,7 +107,7 @@ class ResponseCacheMiddleware:
         async with lock:
             hit = self.entries.get(key)
             if hit is None:
-                await self._run_and_store(scope, receive, send, key)
+                await self._run_and_store(scope, receive, send, key, check_ms)
         if not lock.locked():
             self.locks.pop(key, None)
         if hit is not None:
@@ -108,11 +115,17 @@ class ResponseCacheMiddleware:
                 self.entries.move_to_end(key)
             status, headers, body = hit
             # A fresh list: the compression layer outside adds its headers to the list it is given.
-            await send({"type": "http.response.start", "status": status, "headers": list(headers)})
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": status,
+                    "headers": [*headers, *_timing("hit", check_ms)],
+                }
+            )
             await send({"type": "http.response.body", "body": body})
 
     async def _run_and_store(
-        self, scope: Scope, receive: Callable, send: Callable, key: tuple[str, str]
+        self, scope: Scope, receive: Callable, send: Callable, key: tuple[str, str], check_ms: float
     ) -> None:
         start: dict[str, Any] = {}
         chunks: list[bytes] = []
@@ -121,6 +134,7 @@ class ResponseCacheMiddleware:
             if message["type"] == "http.response.start":
                 # Copy now: the compression layer outside changes these headers in place.
                 start.update(message, headers=[tuple(h) for h in message.get("headers", [])])
+                message = {**message, "headers": [*start["headers"], *_timing("miss", check_ms)]}
             elif message["type"] == "http.response.body":
                 chunks.append(message.get("body", b""))
             await send(message)

@@ -63,3 +63,11 @@ def test_large_answers_are_compressed_and_cached_answers_stay_valid(seeded):
         assert isinstance(r.json(), dict)  # decompresses to valid JSON
     plain = seeded.get(f"{API}/crops", headers={"Accept-Encoding": "identity"})
     assert plain.headers.get("content-encoding") is None and isinstance(plain.json(), dict)
+
+
+def test_answers_say_whether_they_were_reused(seeded):
+    first = seeded.get(f"{API}/regions")
+    second = seeded.get(f"{API}/regions")
+    assert first.headers["x-cache"] == "miss" and second.headers["x-cache"] == "hit"
+    assert second.headers["server-timing"].startswith("version;dur=")
+    assert second.json() == first.json()
