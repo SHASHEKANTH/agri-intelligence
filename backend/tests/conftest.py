@@ -31,3 +31,13 @@ def seeded(client: TestClient) -> TestClient:
     r = client.post("/api/v1/datasets/synthetic", json={"days": 300})
     assert r.status_code == 201, r.text
     return client
+
+
+@pytest.fixture(autouse=True)
+def _geo_lookups_online():
+    """A failed district look-up pauses further look-ups for a while; start every test without that pause."""
+    from app.services.market import geo
+
+    geo._offline_until = 0.0
+    yield
+    geo._offline_until = 0.0

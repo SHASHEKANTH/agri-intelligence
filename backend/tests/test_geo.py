@@ -1,5 +1,7 @@
 """Estimated distances: district centres from the India Pincode Directory, origin choices, limits."""
 
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 from pydantic import SecretStr
@@ -172,3 +174,59 @@ def test_history_load_tries_one_mandi_first_then_wider(client, db, monkeypatch):
     assert len(seen) == 2  # stopped once records were found
     bad = client.post(f"{API}/sources/sync", json={"market_key": "ka|dharwad|hubli"})
     assert bad.status_code in (400, 422)
+
+
+def _mandi(key, state, district):
+    return Mandi(key=key, state_code="KA", state=state, district=district, name=key.split("|")[-1])
+
+
+def test_failed_lookup_pauses_further_lookups(db, settings):
+    """Online the directory is unreachable: one failure must not be repeated for every mandi on the page."""
+    s = settings.model_copy(update={"data_gov_in_api_key": SecretStr("k"), "ogd_request_interval_seconds": 0})
+    calls: list = []
+
+    def down(request: httpx.Request):
+        calls.append(1)
+        raise httpx.ConnectError("refused")
+
+    c = OgdClient(s, transport=httpx.MockTransport(down))
+    assert geo.district_centre(db, s, "Karnataka", "Dharwad", client=c) is None
+    n = len(calls)
+    assert n >= 1
+    assert geo.district_centre(db, s, "Karnataka", "Belagavi", client=c) is None
+    assert len(calls) == n  # paused: no new request
+    assert db.get(DistrictCentre, "karnataka|dharwad") is None  # a failure is not remembered as "not found"
+
+
+def test_fill_district_centres_for_the_snapshot(db, settings):
+    s = settings.model_copy(update={"data_gov_in_api_key": SecretStr("k"), "ogd_request_interval_seconds": 0})
+    db.add_all(
+        [
+            _mandi("ka|dharwad|hubli", "Karnataka", "Dharwad"),
+            _mandi("ka|dharwad|dharwad", "Karnataka", "Dharwad"),
+            _mandi("ka|nowhere|x", "Karnataka", "Nowhere"),
+            DistrictCentre(
+                key="karnataka|belagavi",
+                state="Karnataka",
+                district="Belagavi",
+                lat=15.8,
+                lon=74.5,
+                fetched_at=datetime.now(UTC),
+            ),
+            _mandi("ka|belagavi|apmc", "Karnataka", "Belagavi"),
+        ]
+    )
+    db.commit()
+    calls: list = []
+    c = OgdClient(s, transport=_pincode_transport({("KARNATAKA", "DHARWAD"): _offices(15.45, 75.01)}, calls))
+    seen: list = []
+    out = geo.fill_district_centres(
+        db, s, client=c, progress=lambda i, n, st, d, got: seen.append((d, bool(got)))
+    )
+    assert out == {"districts": 3, "already_known": 1, "found": 1, "not_found": 1, "failed": 0}
+    assert sorted(seen) == [("Dharwad", True), ("Nowhere", False)]
+    assert db.get(DistrictCentre, "karnataka|dharwad").lat is not None
+    # Second run: nothing left to fetch.
+    n = len(calls)
+    assert geo.fill_district_centres(db, s, client=c)["already_known"] == 3
+    assert len(calls) == n

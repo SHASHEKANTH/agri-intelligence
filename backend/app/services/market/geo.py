@@ -12,6 +12,8 @@ Road distance is ESTIMATED as straight-line distance x ROAD_FACTOR and is always
 
 import logging
 import math
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from statistics import median
 from typing import Any
@@ -33,6 +35,10 @@ _OUTLIER_KM = 120.0  # post offices this far from the district median are treate
 _RETRY_NOT_FOUND = timedelta(days=7)
 # India's bounding box, to drop missing/garbled coordinates in the directory.
 _LAT, _LON = (6.0, 37.6), (68.0, 97.6)
+# After the directory cannot be reached (e.g. data.gov.in refuses servers outside India), skip new
+# look-ups for a while so a page asking for 40 mandis does not wait on 40 failing requests.
+_BACKOFF_SECONDS = 600.0
+_offline_until = 0.0
 
 
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -84,6 +90,9 @@ def district_centre(
             return (row.lat, row.lon) if row.lat is not None else None
     if client is None and not settings.ogd_configured:
         return None
+    global _offline_until
+    if time.monotonic() < _offline_until:
+        return None
     own = client is None
     c = client or OgdClient(settings)
     found: tuple[float, float, int] | None = None
@@ -108,6 +117,7 @@ def district_centre(
                 break
     except SourceError as exc:  # network / quota problem: do not remember as "not found"
         logger.warning("district centre lookup failed for %s: %s", key, exc)
+        _offline_until = time.monotonic() + _BACKOFF_SECONDS
         return None
     finally:
         if own:
@@ -120,6 +130,52 @@ def district_centre(
     row.fetched_at = now
     db.commit()
     return (row.lat, row.lon) if found else None
+
+
+def fill_district_centres(
+    db: Session,
+    settings: Settings,
+    *,
+    progress: Callable[..., None] | None = None,
+    client: OgdClient | None = None,
+) -> dict[str, int]:
+    """Look up the centre of every district that has a mandi and is not known yet.
+
+    Run on a PC that can reach data.gov.in (see export_snapshot.py), so the online server, which
+    cannot, gets the coordinates with the price snapshot. Already known districts are not fetched again.
+    """
+    global _offline_until
+    _offline_until = 0.0
+    pairs = sorted(
+        {
+            (m.state or (regions.state_name(m.state_code) if m.state_code else ""), m.district or "")
+            for m in db.query(Mandi).filter(Mandi.lat.is_(None)).all()
+        }
+    )
+    pairs = [(s, d) for s, d in pairs if s and d]
+    known = {r.key: r for r in db.query(DistrictCentre).all()}
+    todo = [(s, d) for s, d in pairs if _key(s, d) not in known]
+    out = {
+        "districts": len(pairs),
+        "already_known": len(pairs) - len(todo),
+        "found": 0,
+        "not_found": 0,
+        "failed": 0,
+    }
+    for i, (state, district) in enumerate(todo, 1):
+        if time.monotonic() < _offline_until:
+            out["failed"] = len(todo) - i + 1
+            break
+        c = district_centre(db, settings, state, district, client=client)
+        if c:
+            out["found"] += 1
+        elif db.get(DistrictCentre, _key(state, district)) is not None:  # looked up, not in the directory
+            out["not_found"] += 1
+        else:  # the request failed; nothing was stored
+            out["failed"] += 1
+        if progress:
+            progress(i, len(todo), state, district, c)
+    return out
 
 
 def mandi_point(db: Session, settings: Settings, m: Mandi, client: OgdClient | None = None):
