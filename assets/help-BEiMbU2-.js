@@ -1,0 +1,1 @@
+var e=[`start`,`pages`,`terms`,`voice`];export{e as t};
