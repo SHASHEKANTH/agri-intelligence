@@ -72,7 +72,7 @@ export function SystemStatusCard() {
                 <dd className="mt-1 font-medium tabular-nums">{fmtUptime(data.uptime_seconds)}</dd>
               </div>
             </dl>
-            <ul className="divide-y rounded-xl border bg-white/60 text-slate-900">
+            <ul className="divide-y rounded-xl border bg-white text-slate-900">
               {data.dependencies.map((d) => (
                 <li key={d.name} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <div className="min-w-0">

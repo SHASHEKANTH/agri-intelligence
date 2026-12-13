@@ -8,13 +8,13 @@ interface PageHeaderProps {
   actions?: ReactNode
 }
 
-/** Page title on the dark landscape layer (white text). */
+/** Page title on a solid white card over the landscape photo. */
 export function PageHeader({ navKey, actions }: PageHeaderProps) {
   const { t } = useTranslation()
   const item = findNavItem(navKey)
   const Icon = item.icon
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="glass flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
       <div className="flex items-start gap-4">
         <div className="glass-dark text-sidebar-primary flex size-12 shrink-0 items-center justify-center rounded-2xl border">
           <Icon className="size-6" aria-hidden />

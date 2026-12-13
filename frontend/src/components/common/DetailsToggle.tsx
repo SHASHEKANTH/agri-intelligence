@@ -12,7 +12,7 @@ export function DetailsToggle() {
       type="button"
       aria-pressed={showDetails}
       onClick={() => setShowDetails(!showDetails)}
-      className="glass-dark inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold text-slate-800 outline-none hover:bg-white/80 focus-visible:ring-[3px] focus-visible:ring-sidebar-primary/50"
+      className="glass-dark inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold text-slate-800 outline-none hover:bg-white focus-visible:ring-[3px] focus-visible:ring-sidebar-primary/50"
     >
       {showDetails ? t('common.hideDetails') : t('common.showDetails')}
       <ChevronDown className={cn('size-4 transition-transform', showDetails && 'rotate-180')} aria-hidden />

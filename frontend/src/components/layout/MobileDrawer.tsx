@@ -20,7 +20,7 @@ export function MobileMenuButton() {
           <Menu className="size-6" aria-hidden />
         </button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-76 max-w-[85vw] border-r bg-white/95 p-0 text-slate-900 backdrop-blur-xl">
+      <SheetContent side="left" className="w-76 max-w-[85vw] border-r bg-white p-0 text-slate-900">
         <SheetTitle className="sr-only">{t('nav.menuTitle')}</SheetTitle>
         <SheetDescription className="sr-only">Agri Intelligence</SheetDescription>
         <div className="flex h-18 items-center px-5">

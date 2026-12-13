@@ -34,7 +34,7 @@ export function SignalCard({ alert, compact }: { alert: SignalAlert; compact?: b
   const m = alert.metrics as SignalMetrics & Record<string, unknown>
   const metrics = { ...m, shelf_life_days: alert.type === 'wastage_risk' ? alert.value : undefined }
   return (
-    <article className={cn('rounded-xl border bg-white/85 p-3 text-slate-900', alert.severity === 'high' ? 'border-red-200' : 'border-border')}>
+    <article className={cn('rounded-xl border bg-white p-3 text-slate-900', alert.severity === 'high' ? 'border-red-200' : 'border-border')}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn('rounded-full border px-2 py-0.5 text-xs font-bold uppercase', SEVERITY_STYLES[alert.severity])}>{t(`severity.${alert.severity}`)}</span>
         <span className="text-sm font-semibold">{t(`signals.types.${alert.type}`)}</span>

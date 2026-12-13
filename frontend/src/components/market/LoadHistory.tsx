@@ -70,7 +70,7 @@ export function NeedsHistory({ error, cropId, row }: { error: ApiErrorInfo; crop
   const { t } = useTranslation()
   const d = (error.details ?? {}) as { days_available?: number; days_needed?: number }
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-dashed bg-white/70 p-4 text-slate-900">
+    <div className="flex flex-col gap-3 rounded-xl border border-dashed bg-white p-4 text-slate-900">
       <h3 className="font-semibold">{t('prediction.needsHistory.title')}</h3>
       {d.days_needed !== undefined && (
         <p className="text-sm">{t('prediction.needsHistory.body', { needed: d.days_needed, available: d.days_available ?? 0 })}</p>

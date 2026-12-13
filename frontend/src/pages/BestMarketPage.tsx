@@ -70,7 +70,7 @@ export function BestMarketPage() {
                           disabled={!on && chosen.length >= MAX_MARKETS}
                           className={cn(
                             'focus-visible:ring-ring rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50',
-                            on ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white/70 text-slate-800 hover:bg-white',
+                            on ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-800 hover:bg-white',
                           )}
                         >
                           <span className="font-semibold">{m.market}</span>

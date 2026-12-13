@@ -29,7 +29,7 @@ function CropSummary({ cropId, onRemove }: { cropId: string; onRemove: () => voi
   )
   const link = (path: string) => `${path}?crop=${encodeURIComponent(cropId)}`
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 text-slate-900">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-lg font-bold">{cropName(cropId)}</h3>
@@ -164,7 +164,7 @@ export function MyCropsPage() {
                         onClick={() => toggle(c.id)}
                         className={cn(
                           'focus-visible:ring-ring rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50',
-                          on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white/70 text-slate-800 hover:bg-white',
+                          on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-800 hover:bg-white',
                         )}
                       >
                         {cropName(c.id)}

@@ -286,7 +286,7 @@ export function NetRevenuePanel({ cropId, rows, defaultQuantity }: { cropId: str
           <Input id="net-age" type="number" inputMode="numeric" min={0} value={maxAge} onChange={(e) => setMaxAge(e.target.value)} />
         </div>
       </div>
-      <div className="mt-4 flex flex-col gap-2 rounded-xl bg-white/70 p-3 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-4 flex flex-col gap-2 rounded-xl bg-white p-3 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-start gap-2">
           <MapPin className="mt-0.5 size-4 shrink-0 text-emerald-700" />
           <span>
@@ -386,7 +386,7 @@ export function NetRevenuePanel({ cropId, rows, defaultQuantity }: { cropId: str
       </div>
       {error && <ApiErrorView error={error} onRetry={run} />}
       {result && (
-        <div className="mt-3 rounded-xl bg-white/70 p-3 text-sm text-slate-900">
+        <div className="mt-3 rounded-xl bg-white p-3 text-sm text-slate-900">
           {result.explanation.best ? (
             <p>
               {t('mandi.net.best', { market: name(result.explanation.best) })}

@@ -137,7 +137,7 @@ export function GlobalSearch({ className }: { className?: string }) {
               options[active].run()
             } else if (e.key === 'Escape') setOpen(false)
           }}
-          className="h-10 w-full rounded-xl border border-slate-200 bg-white/70 pr-3 pl-9 text-sm text-slate-900 outline-none placeholder:text-slate-700 focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-sidebar-primary/50"
+          className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 outline-none placeholder:text-slate-700 focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-sidebar-primary/50"
         />
       </label>
       {showList && (

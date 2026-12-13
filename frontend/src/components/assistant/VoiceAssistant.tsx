@@ -362,7 +362,7 @@ function VoicePanel() {
             </button>
           </header>
 
-          <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-white/80 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-white px-4 py-3">
             {connected ? (
               <>
                 <button
@@ -410,7 +410,7 @@ function VoicePanel() {
           </div>
 
           {(connected || mics.length > 1) && (
-            <div className="flex flex-col gap-2 border-b border-black/5 bg-white/60 px-4 py-2 text-sm">
+            <div className="flex flex-col gap-2 border-b border-black/5 bg-white px-4 py-2 text-sm">
               {mics.length > 1 && (
                 <label className="flex items-center gap-2">
                   <span className="shrink-0 font-medium">{t('voiceAssistant.micChoose')}</span>
@@ -486,7 +486,7 @@ function VoicePanel() {
             </div>
           </div>
 
-          <form onSubmit={send} className="flex items-center gap-2 border-t border-black/5 bg-white/80 px-3 py-3">
+          <form onSubmit={send} className="flex items-center gap-2 border-t border-black/5 bg-white px-3 py-3">
             <label htmlFor="voice-input" className="sr-only">
               {t('voiceAssistant.inputLabel')}
             </label>

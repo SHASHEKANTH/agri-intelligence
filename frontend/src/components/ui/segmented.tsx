@@ -36,7 +36,7 @@ export function Segmented<T extends string | number>({
             className={cn(
               'focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-xl font-semibold transition-colors outline-none focus-visible:ring-[3px]',
               size === 'sm' ? 'min-h-9 px-3 text-sm' : 'min-h-11 px-4 text-base',
-              active ? 'bg-primary text-primary-foreground shadow' : 'text-card-foreground/80 hover:bg-white/80',
+              active ? 'bg-primary text-primary-foreground shadow' : 'text-card-foreground/80 hover:bg-white',
             )}
           >
             {o.label}

@@ -10,12 +10,12 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
         destructive: 'bg-destructive text-white shadow-xs hover:bg-destructive/90',
-        outline: 'border border-input bg-white/85 text-card-foreground shadow-xs hover:bg-white hover:border-primary/50',
+        outline: 'border border-input bg-white text-card-foreground shadow-xs hover:bg-white hover:border-primary/50',
         secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
         ghost: 'text-card-foreground hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
         sun: 'bg-sun text-sun-foreground shadow-sm hover:bg-sun/90',
-        glass: 'glass-dark border text-slate-800 hover:bg-white/80',
+        glass: 'glass-dark border text-slate-800 hover:bg-white',
       },
       size: {
         default: 'h-9 px-4 py-2',

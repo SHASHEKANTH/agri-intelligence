@@ -30,7 +30,7 @@ export function HelpPage() {
         <Section icon={<Sprout className="size-5" />} title={t('help.start.title')} subtitle={t('help.start.subtitle')}>
           <ol className="grid gap-3 sm:grid-cols-2">
             {(['1', '2', '3', '4'] as const).map((n) => (
-              <li key={n} className="flex gap-3 rounded-xl bg-white/70 p-3">
+              <li key={n} className="flex gap-3 rounded-xl bg-white p-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">{n}</span>
                 <span className="text-slate-900">{t(`help.start.steps.${n}`)}</span>
               </li>
@@ -43,7 +43,7 @@ export function HelpPage() {
         <Section icon={<Compass className="size-5" />} title={t('help.pages.title')} subtitle={t('help.pages.subtitle')}>
           <ul className="grid gap-3 md:grid-cols-2">
             {NAV_ITEMS.filter((i) => i.key !== 'help').map((item) => (
-              <li key={item.key} className="flex flex-col gap-2 rounded-xl bg-white/70 p-4">
+              <li key={item.key} className="flex flex-col gap-2 rounded-xl bg-white p-4">
                 <div className="flex items-center gap-2 font-semibold text-slate-900">
                   <item.icon className="size-5 text-emerald-700" aria-hidden />
                   {t(`nav.items.${item.key}.label`)}
@@ -64,7 +64,7 @@ export function HelpPage() {
         <Section icon={<BookOpen className="size-5" />} title={t('help.terms.title')} subtitle={t('help.terms.subtitle')}>
           <dl className="grid gap-3 md:grid-cols-2">
             {TERMS.map((k) => (
-              <div key={k} className="rounded-xl bg-white/70 p-4">
+              <div key={k} className="rounded-xl bg-white p-4">
                 <dt className="font-semibold text-slate-900">{t(`help.terms.items.${k}.term`)}</dt>
                 <dd className="mt-1 text-sm text-slate-800">{t(`help.terms.items.${k}.meaning`)}</dd>
               </div>

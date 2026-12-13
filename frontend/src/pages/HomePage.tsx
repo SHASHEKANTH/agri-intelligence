@@ -174,7 +174,7 @@ function Dashboard({ o, cropId, setCrop }: { o: Overview; cropId: string | null;
           {best.length ? (
             <ul className="flex flex-col gap-2">
               {best.map((p) => (
-                <li key={`${p.market_key}-${p.variety}`} className="flex items-center justify-between gap-2 rounded-xl bg-white/70 px-3 py-2 text-slate-900">
+                <li key={`${p.market_key}-${p.variety}`} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-slate-900">
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{p.market}</div>
                     <div className="text-muted-foreground truncate text-xs">

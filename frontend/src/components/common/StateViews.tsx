@@ -9,7 +9,7 @@ import { BrandLogoMark, FarmerAvatar } from './Illustrations'
 export function LoadingState({ title, className }: { title?: string; className?: string }) {
   const { t } = useTranslation()
   return (
-    <div role="status" className={cn('text-muted-foreground flex flex-col items-center justify-center gap-3 py-10 text-base', className)}>
+    <div role="status" className={cn('text-muted-foreground flex flex-col items-center justify-center gap-3 rounded-xl bg-white py-10 text-base', className)}>
       <BrandLogoMark className="size-10 animate-pulse" />
       {title ?? t('common.loading')}
     </div>
@@ -29,7 +29,7 @@ interface EmptyStateProps {
 /** Shown when a request succeeded but there is nothing to display. */
 export function EmptyState({ title, description, className, icon, farmer, children }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/85 px-6 py-10 text-center text-slate-900', className)}>
+    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-slate-900', className)}>
       {farmer ? (
         <FarmerAvatar decorative className="mb-3 size-24" />
       ) : (
@@ -58,7 +58,7 @@ export function ErrorState({
 }) {
   const { t } = useTranslation()
   return (
-    <div role="alert" className={cn('border-destructive/30 bg-destructive/5 flex flex-col items-center rounded-xl border px-6 py-8 text-center', className)}>
+    <div role="alert" className={cn('border-destructive/30 flex bg-red-50 flex-col items-center rounded-xl border px-6 py-8 text-center', className)}>
       <AlertTriangle className="text-destructive mb-2 size-7" aria-hidden />
       <h3 className="text-lg font-semibold">{title}</h3>
       {description && <p className="mt-1 max-w-md text-base text-slate-800">{description}</p>}

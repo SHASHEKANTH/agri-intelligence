@@ -55,7 +55,7 @@ function SourceCard({ s, onSynced }: { s: SourceStatus; onSynced: () => void }) 
   }
 
   return (
-    <article className="flex flex-col gap-2 rounded-xl border bg-white/85 p-4 text-slate-900">
+    <article className="flex flex-col gap-2 rounded-xl border bg-white p-4 text-slate-900">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">{t(`sources.names.${s.id}` as 'sources.names.ogd_current', { defaultValue: s.name })}</h3>
