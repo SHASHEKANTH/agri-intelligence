@@ -20,6 +20,7 @@ import hubCropsFx from '@/test/fixtures/hub_crops.json'
 import hubOverviewFx from '@/test/fixtures/hub_overview.json'
 import hubRegionsFx from '@/test/fixtures/hub_regions.json'
 import hubSignalsFx from '@/test/fixtures/hub_signals.json'
+import { uniqueMandis } from '@/components/market/CropArea'
 import type { CompareResult, CropList, Overview, PricesResult, Region, SignalsResult, SimulateResult } from '@/types/market'
 
 const LOCALES = { en, kn, hi } as const
@@ -270,7 +271,11 @@ describe('What-if', () => {
       throw e
     })
     await act(async () => fireEvent.click(run))
-    expect(sim).toHaveBeenCalledWith(expect.objectContaining({ crop_id: 'tomato', arrival_change_pct: 30 }))
+    // The simulation uses the variety of the price shown for the chosen mandi, so "now" matches the list.
+    const first = uniqueMandis((hubPricesFx as unknown as PricesResult).rows)[0]
+    expect(sim).toHaveBeenCalledWith(
+      expect.objectContaining({ crop_id: 'tomato', arrival_change_pct: 30, market_key: first.market_key, variety: first.variety }),
+    )
     expect(await screen.findByText(en.simulation.label)).toBeInTheDocument()
   })
 })

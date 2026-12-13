@@ -45,6 +45,8 @@ function SimulationForm({ cropId, mandis }: { cropId: string; mandis: PriceRow[]
       const r = await api.marketSimulate({
           crop_id: cropId,
           market_key: market,
+          // Same variety as the price shown in the mandi list, so "now" matches what the user picked.
+          variety: mandis.find((m) => m.market_key === market)?.variety ?? null,
           arrival_change_pct: change,
           quantity_qtl: Number(qty),
           transport_cost_per_qtl: Number(transport),
@@ -91,7 +93,8 @@ function SimulationForm({ cropId, mandis }: { cropId: string; mandis: PriceRow[]
           <NativeSelect id="sim-market" value={market} onChange={(e) => (setMarket(e.target.value), setResult(null))}>
             {mandis.map((m) => (
               <option key={m.market_key} value={m.market_key}>
-                {m.market}, {m.state} · {formatCurrency(m.modal_price)}
+                {m.market}, {m.state}
+                {m.variety ? ` · ${m.variety}` : ''} · {formatCurrency(m.modal_price)}
               </option>
             ))}
           </NativeSelect>
