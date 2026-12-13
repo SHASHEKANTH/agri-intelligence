@@ -21,7 +21,7 @@ from collections.abc import Callable
 from typing import Any
 
 from anyio import to_thread
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from app.core.config import API_PREFIX
@@ -31,9 +31,19 @@ logger = logging.getLogger(__name__)
 CACHED_PREFIXES = tuple(API_PREFIX + p for p in ("/crops", "/regions", "/mandis", "/market-data/", "/search"))
 MAX_BYTES = 24 * 1024 * 1024
 MAX_ENTRY_BYTES = 2 * 1024 * 1024
-# The version check reads the whole records table; reuse its result briefly. Any POST/PUT/DELETE through
-# this server (refresh, import, settings) resets it at once, so those changes show immediately.
-VERSION_TTL_SECONDS = 2.0
+# The version check reads the whole records table (0.7 s on a free server), so its result is reused until
+# anything is saved to the database (any commit, from any request or background job). It is also checked
+# again after VERSION_MAX_AGE_SECONDS, so the change of date is noticed.
+VERSION_MAX_AGE_SECONDS = 300.0
+_commits = 0
+
+
+def _count_commit(_session: Session) -> None:
+    global _commits
+    _commits += 1
+
+
+event.listen(Session, "after_commit", _count_commit)
 
 Scope = dict[str, Any]
 
@@ -63,7 +73,7 @@ class ResponseCacheMiddleware:
         self.entries: OrderedDict[tuple[str, str], tuple[int, list, bytes]] = OrderedDict()
         self.size = 0
         self.locks: dict[tuple[str, str], asyncio.Lock] = {}
-        self._known: tuple[float, str] | None = None
+        self._known: tuple[int, float, str] | None = None
 
     def clear(self) -> None:
         self.entries.clear()
@@ -71,23 +81,22 @@ class ResponseCacheMiddleware:
 
     def _version(self) -> str:
         known = self._known
-        if known is not None and time.monotonic() - known[0] < VERSION_TTL_SECONDS:
-            return known[1]
+        if (
+            known is not None
+            and known[0] == _commits
+            and time.monotonic() - known[1] < VERSION_MAX_AGE_SECONDS
+        ):
+            return known[2]
+        commits = _commits  # read before: a commit during the check makes the next request check again
         with self.session_factory() as db:
             v = data_version(db)
-        self._known = (time.monotonic(), v)
+        self._known = (commits, time.monotonic(), v)
         return v
 
     async def __call__(self, scope: Scope, receive: Callable, send: Callable) -> None:
         path = scope.get("path", "")
         if scope["type"] != "http":
             await self.app(scope, receive, send)
-            return
-        if scope.get("method") not in ("GET", "HEAD", "OPTIONS"):
-            try:
-                await self.app(scope, receive, send)
-            finally:
-                self._known = None  # the request may have changed records or settings
             return
         if scope.get("method") != "GET" or not path.startswith(CACHED_PREFIXES):
             await self.app(scope, receive, send)
