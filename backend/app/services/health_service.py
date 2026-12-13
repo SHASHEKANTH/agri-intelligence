@@ -1,8 +1,10 @@
 """Health-check logic, kept out of the route so it can be unit-tested and reused."""
 
 import importlib
+import importlib.util
 import time
 from datetime import UTC, datetime
+from importlib import metadata
 
 from app.core.config import APP_VERSION, SERVICE_ID, Settings
 from app.schemas.health import DependencyHealth, HealthResponse
@@ -13,6 +15,14 @@ _STARTED_AT = time.monotonic()
 _REQUIRED_LIBS = ("pandas", "numpy")
 # Optional: without them the ARIMA / Random Forest models are skipped (other features keep working).
 _OPTIONAL_LIBS = {"sklearn": "sklearn.ensemble", "statsmodels": "statsmodels.tsa.arima.model"}
+_DISTRIBUTIONS = {"sklearn": "scikit-learn"}
+
+
+def _version(dist: str) -> str:
+    try:
+        return metadata.version(dist)
+    except metadata.PackageNotFoundError:
+        return "?"
 
 
 def check_analytics_stack() -> DependencyHealth:
@@ -25,10 +35,15 @@ def check_analytics_stack() -> DependencyHealth:
         versions.append(f"{lib} {getattr(mod, '__version__', '?')}")
     missing: list[str] = []
     for lib, probe in _OPTIONAL_LIBS.items():
+        # Only checks that the library is installed. Importing sklearn and statsmodels here would add
+        # about 95 MB to every server that is merely asked for its health (512 MB hosting plans).
         try:
-            importlib.import_module(probe)
-            versions.append(f"{lib} {getattr(importlib.import_module(lib), '__version__', '?')}")
-        except Exception:  # not installed, or blocked by Windows Smart App Control
+            found = importlib.util.find_spec(probe.split(".")[0]) is not None  # top level: no import
+        except Exception:  # broken install, or blocked by Windows Smart App Control
+            found = False
+        if found:
+            versions.append(f"{lib} {_version(_DISTRIBUTIONS.get(lib, lib))}")
+        else:
             missing.append(lib)
     if missing:
         detail = (

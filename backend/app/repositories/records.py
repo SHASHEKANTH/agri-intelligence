@@ -104,8 +104,18 @@ def frame(
         q = q.where(MarketRecord.arrival_date >= date_from)
     if date_to:
         q = q.where(MarketRecord.arrival_date <= date_to)
-    rows = db.execute(q.order_by(MarketRecord.arrival_date).limit(limit)).all()
-    return pd.DataFrame(rows, columns=list(RECORD_COLUMNS))
+    # Built column by column in batches, with one shared copy of each repeated text value
+    # ("Karnataka", "FAQ", ...): far less memory than a list of full rows on small servers.
+    columns: list[list[Any]] = [[] for _ in RECORD_COLUMNS]
+    shared: list[dict[str, str]] = [{} for _ in RECORD_COLUMNS]
+    result = db.execute(q.order_by(MarketRecord.arrival_date).limit(limit))
+    for part in result.partitions(20_000):
+        for row in part:
+            for i, v in enumerate(row):
+                if v.__class__ is str:
+                    v = shared[i].setdefault(v, v)
+                columns[i].append(v)
+    return pd.DataFrame(dict(zip(RECORD_COLUMNS, columns, strict=True)), columns=list(RECORD_COLUMNS))
 
 
 def latest_date(db: Session, **filters: Any) -> date | None:

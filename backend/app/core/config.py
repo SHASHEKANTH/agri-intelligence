@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = Field(default=40, ge=5, le=180)
     # Per-client request limits (per minute) for the chatbot and manual refresh endpoints.
     chat_rate_limit_per_minute: int = Field(default=20, ge=1, le=600)
+    # Synchronous requests handled at once. Low keeps memory within small hosting plans (512 MB).
+    max_worker_threads: int = Field(default=4, ge=1, le=64)
 
     # ---- ElevenLabs voice assistant (optional). The API key stays on the server; the browser only
     # receives a short-lived conversation token from /voice/session.

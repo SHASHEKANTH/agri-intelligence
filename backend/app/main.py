@@ -15,7 +15,11 @@ from app.api.router import api_router
 from app.core.config import API_PREFIX, APP_NAME, APP_VERSION, Settings, get_settings
 from app.core.errors import CatchAllMiddleware, SafeJSONResponse, register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.memory import TrimMemoryMiddleware, limit_arenas, limit_threads
 from app.schemas.common import ErrorResponse
+
+# Before any worker thread starts: fewer malloc arenas means far less memory per thread.
+limit_arenas(2)
 
 DESCRIPTION = """
 Agricultural supply-demand mismatch and price-volatility prediction engine
@@ -35,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        limit_threads(settings.max_worker_threads)
         from sqlalchemy.orm import sessionmaker
 
         from app.db.session import get_engine
@@ -73,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Order matters: the last middleware added is the outermost, so CORS wraps the catch-all
     # and error responses still carry the CORS headers.
     app.add_middleware(CatchAllMiddleware)
+    app.add_middleware(TrimMemoryMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
