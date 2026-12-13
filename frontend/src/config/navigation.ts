@@ -13,7 +13,6 @@ import {
   Store,
   type LucideIcon,
 } from 'lucide-react'
-import { env } from '@/config/env'
 
 /**
  * Single source of truth for the app's pages: drives the sidebar, mobile nav,
@@ -42,7 +41,7 @@ export interface NavItem {
   mobilePrimary?: boolean
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
+export const NAV_ITEMS: NavItem[] = [
   // Every page works on the same pan-India mandi records (official data.gov.in / Agmarknet, or imported CSV).
   { key: 'home', path: '/', icon: Home, group: 'main', mobilePrimary: true },
   { key: 'mandiPrices', path: '/mandi-prices', icon: IndianRupee, group: 'main', mobilePrimary: true },
@@ -58,11 +57,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { key: 'settings', path: '/settings', icon: Settings, group: 'settings' },
 ]
 
-/** Pages in this build: a build can leave pages out with VITE_HIDE_PAGES (they then have no menu entry and no route). */
-export const NAV_ITEMS: NavItem[] = ALL_NAV_ITEMS.filter((i) => !env.hiddenPages.has(i.key))
-
 /** Older URLs keep working: pages that were merged into the pan-India pages redirect there. */
-const ALL_LEGACY_REDIRECTS: Record<string, string> = {
+export const LEGACY_REDIRECTS: Record<string, string> = {
   '/market-prices': '/mandi-prices',
   '/market-intelligence': '/mandi-prices',
   '/supply-demand': '/market-signals',
@@ -74,10 +70,6 @@ const ALL_LEGACY_REDIRECTS: Record<string, string> = {
   '/data': '/data-sources',
   '/data-management': '/data-sources',
 }
-
-export const LEGACY_REDIRECTS: Record<string, string> = Object.fromEntries(
-  Object.entries(ALL_LEGACY_REDIRECTS).filter(([, to]) => NAV_ITEMS.some((i) => i.path === to)),
-)
 
 export const NAV_GROUPS: NavItem['group'][] = ['main', 'farming', 'info', 'settings']
 
